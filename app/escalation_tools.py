@@ -1,25 +1,29 @@
-
-# Mock ShopEase support ticket system
-
-tickets = []
+try:
+    from .database import insert_ticket, get_next_ticket_id
+except ImportError:
+    from database import insert_ticket, get_next_ticket_id
 
 
 def create_support_ticket(issue, order_id=None):
-    """Create a mock human-support escalation ticket."""
+    ticket_id = get_next_ticket_id()
 
     ticket = {
-        "ticket_id": f"SUP{len(tickets) + 1:04d}",
+        "ticket_id": ticket_id,
         "issue": issue,
         "order_id": order_id,
         "status": "Pending human support"
     }
 
-    tickets.append(ticket)
+    insert_ticket(
+        ticket_id,
+        issue,
+        order_id,
+        "Pending human support"
+    )
 
     return ticket
 
 
-# Test the function
 if __name__ == "__main__":
     result = create_support_ticket(
         "Customer needs help with a delayed order.",

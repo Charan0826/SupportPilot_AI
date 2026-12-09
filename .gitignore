@@ -2,3 +2,8 @@
 .env
 __pycache__/
 *.pyc
+# SQLite database files
+supportpilot.db
+supportpilot.db-*
+*.sqlite
+*.sqlite-*

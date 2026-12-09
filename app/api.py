@@ -2,7 +2,7 @@
 import re
 from fastapi import FastAPI
 from pydantic import BaseModel
-
+from fastapi.middleware.cors import CORSMiddleware
 from app.support_agent import (
     initialize_gemini,
     initialize_support_agent,
@@ -16,6 +16,16 @@ app = FastAPI(
     title="SupportPilot AI",
     description="AI-powered customer support API",
     version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Request structure
