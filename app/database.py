@@ -25,6 +25,15 @@ def create_tables():
         status TEXT
         )
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS chat_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        conversation_id TEXT,
+        role TEXT,
+        message TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     connection.commit()
     connection.close()
 
@@ -137,6 +146,48 @@ def get_next_ticket_id():
 
     return f"SUP{last_number + 1:04d}"
 
+def save_chat_message(conversation_id, role, message):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO chat_history
+        (conversation_id, role, message)
+        VALUES (?, ?, ?)
+    """, (conversation_id, role, message))
+
+    connection.commit()
+    connection.close()
+
+    print(f"{role} message saved successfully!")
+
+def get_chat_history(conversation_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT role, message, created_at
+        FROM chat_history
+        WHERE conversation_id = ?
+        ORDER BY id ASC
+    """, (conversation_id,))
+
+    messages = cursor.fetchall()
+    connection.close()
+
+    history = []
+
+    for message in messages:
+        history.append({
+            "role": message[0],
+            "message": message[1],
+            "created_at": message[2]
+        })
+
+    return history
+
 if __name__ == "__main__":
-    print(get_ticket("SUP0001"))
-    print(get_ticket("SUP0002"))
+    history = get_chat_history("CONV001")
+
+    for message in history:
+        print(message)

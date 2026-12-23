@@ -3,7 +3,11 @@ const chatForm = document.getElementById("chatForm");
 const userInput = document.getElementById("userInput");
 const chatMessages = document.getElementById("chatMessages");
 const sendButton = document.getElementById("sendButton");
+// Get or create a conversation ID
+const conversationId =
+    localStorage.getItem("conversationId") || "CONV001";
 
+localStorage.setItem("conversationId", conversationId);
 // Display a message in the chat window
 function addMessage(message, className) {
     const messageDiv = document.createElement("div");
@@ -18,6 +22,41 @@ function addMessage(message, className) {
     return messageDiv;
 }
 
+// Load previous chat messages from the database
+async function loadChatHistory() {
+
+    try {
+
+        const response = await fetch(
+            `http://127.0.0.1:8000/history/${conversationId}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load chat history.");
+        }
+
+        const data = await response.json();
+
+        // Display previous messages
+        data.messages.forEach((message) => {
+
+            const className =
+                message.role === "user"
+                    ? "user-message"
+                    : "bot-message";
+
+            addMessage(message.message, className);
+
+        });
+
+    } catch (error) {
+
+        console.error("Chat history error:", error);
+
+    }
+}
+// Load chat history when the page opens
+loadChatHistory();
 // Handle customer message submission
 chatForm.addEventListener("submit", async function(event) {
 
@@ -55,7 +94,8 @@ chatForm.addEventListener("submit", async function(event) {
                 },
 
                 body: JSON.stringify({
-                    question: question
+                    question: question,
+                    conversation_id: conversationId
                 })
             }
         );

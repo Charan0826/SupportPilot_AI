@@ -11,7 +11,7 @@ from app.support_agent import (
     generate_order_answer,
     escalate_to_human
 )
-
+from app.database import save_chat_message, get_chat_history
 app = FastAPI(
     title="SupportPilot AI",
     description="AI-powered customer support API",
@@ -31,6 +31,7 @@ app.add_middleware(
 # Request structure
 class ChatRequest(BaseModel):
     question: str
+    conversation_id: str = "CONV001"
 
 
 # Initialize SupportPilot AI
@@ -49,7 +50,13 @@ def home():
 def chat(request: ChatRequest):
 
     question = request.question
+    conversation_id = request.conversation_id
 
+    save_chat_message(
+        conversation_id,
+        "user",
+        question
+    )
     # Detect order ID
     match = re.search(r"\bORD\d+\b", question.upper())
     order_id = match.group() if match else None
@@ -83,7 +90,22 @@ def chat(request: ChatRequest):
                 "You can ask to speak with a human support agent."
             )
 
+    save_chat_message(
+    conversation_id,
+    "assistant",
+    answer
+    )
+
     return {
         "customer_question": question,
         "answer": answer
+    }
+@app.get("/history/{conversation_id}")
+def chat_history(conversation_id: str):
+
+    history = get_chat_history(conversation_id)
+
+    return {
+        "conversation_id": conversation_id,
+        "messages": history
     }
