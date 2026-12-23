@@ -186,6 +186,22 @@ def get_chat_history(conversation_id):
 
     return history
 
+def format_conversation_history(history):
+    if not history:
+        return "No previous conversation."
+
+    conversation = []
+
+    for message in history:
+        role = message["role"].capitalize()
+        content = message["message"]
+
+        conversation.append(
+            f"{role}: {content}"
+        )
+
+    return "\n".join(conversation)
+
 if __name__ == "__main__":
     history = get_chat_history("CONV001")
 

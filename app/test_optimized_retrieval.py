@@ -99,7 +99,7 @@ def retrieve_policy(question, policies):
         key=lambda item: item[0]
     )
 
-    threshold = 0.62
+    threshold = 0.58
 
     relevant_policies = [
         item for item in scored_policies
@@ -129,6 +129,28 @@ def main():
 
             if not question:
                 continue
+
+            question_embedding = get_embedding(question)
+
+            scored_policies = []
+
+            for policy in policies:
+                score = cosine_similarity(
+                    question_embedding,
+                    policy["embedding"]
+                )
+
+                scored_policies.append((
+                    score,
+                    policy["heading"]
+                ))
+
+            scored_policies.sort(reverse=True)
+
+            print("\n--- All Policy Similarity Scores ---")
+
+            for score, heading in scored_policies:
+                print(f"{heading}: {score:.4f}")
 
             results = retrieve_policy(question, policies)
 

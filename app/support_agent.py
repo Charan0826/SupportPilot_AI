@@ -53,22 +53,31 @@ def answer_policy_question(question, policies):
         policy_texts.append(text)
 
     return "\n\n".join(policy_texts)
-def generate_policy_answer(client, question, policy_text):
+def generate_policy_answer(client, question, policy_text, conversation_history=None):
+
+    formatted_history = format_conversation_history(
+        conversation_history or []
+    )
+
     prompt = f"""
     You are SupportPilot AI, a ShopEase customer support assistant.
 
-    Answer the customer's question using ONLY the policy information below.
+    Previous Conversation:
+    {formatted_history}
+
+    Answer the customer's latest question using ONLY the policy information below.
 
     Rules:
     1. Do not invent information.
     2. Do not add facts that are not in the policy.
-    3. If the policy does not answer the question, say so.
-    4. Give a clear and friendly answer.
+    3. Use previous conversation to understand follow-up questions.
+    4. If the policy does not answer the question, say so.
+    5. Give a clear and friendly answer.
 
     Policy Information:
     {policy_text}
 
-    Customer Question:
+    Current Customer Question:
     {question}
     """
 
@@ -79,17 +88,24 @@ def generate_policy_answer(client, question, policy_text):
 
     return response.text
 
-def generate_order_answer(client, order_id):
+def generate_order_answer(client, order_id, conversation_history=None):
+
     order_result = get_order(order_id)
 
-    # Check whether the order exists
     if not order_result["found"]:
         return f"Sorry, order {order_id} was not found."
 
     order_details = order_result["order"]
 
+    formatted_history = format_conversation_history(
+        conversation_history or []
+    )
+
     prompt = f"""
     You are SupportPilot AI, a ShopEase customer support assistant.
+
+    Previous Conversation:
+    {formatted_history}
 
     Answer the customer using ONLY these verified order details:
 
@@ -103,7 +119,64 @@ def generate_order_answer(client, order_id):
     1. Never invent order information.
     2. Never change the order status.
     3. Never guess delivery dates or times.
-    4. Give a short, friendly response.
+    4. Use previous conversation to understand follow-up questions.
+    5. Give a short, friendly response.
+    """
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+
+    return response.text
+
+
+def generate_order_policy_answer(
+    client,
+    question,
+    order_id,
+    policy_text,
+    conversation_history=None
+):
+
+    order_result = get_order(order_id)
+
+    if not order_result["found"]:
+        return f"Sorry, order {order_id} was not found."
+
+    order_details = order_result["order"]
+
+    formatted_history = format_conversation_history(
+        conversation_history or []
+    )
+
+    prompt = f"""
+    You are SupportPilot AI, a ShopEase customer support assistant.
+
+    Previous Conversation:
+    {formatted_history}
+
+    Verified Order Details:
+    Order ID: {order_id}
+    Customer: {order_details['customer']}
+    Product: {order_details['product']}
+    Status: {order_details['status']}
+    Delivery: {order_details['delivery']}
+
+    Relevant ShopEase Policy:
+    {policy_text}
+
+    Current Customer Question:
+    {question}
+
+    Rules:
+    1. Use verified order details for order status.
+    2. Use the policy information for shipping and delivery rules.
+    3. Never invent order information or delivery dates.
+    4. If the order has not shipped, clearly say that
+       an exact arrival date is not available.
+    5. Use previous conversation to understand follow-up questions.
+    6. Give a clear and friendly response.
     """
 
     response = client.models.generate_content(
@@ -124,56 +197,89 @@ def escalate_to_human(issue, order_id=None):
         "Our human support team can review your issue."
     )
 
+def format_conversation_history(history):
+    if not history:
+        return "No previous conversation."
+
+    conversation = []
+
+    for message in history:
+        role = message["role"].capitalize()
+        content = message["message"]
+
+        conversation.append(
+            f"{role}: {content}"
+        )
+
+    return "\n".join(conversation)
+
 
 if __name__ == "__main__":
-    policies = initialize_support_agent()
 
-    client = initialize_gemini()
+    sample_history = [
+        {
+            "role": "user",
+            "message": "Where is my order ORD1002?"
+        },
+        {
+            "role": "assistant",
+            "message": "Your Smart Watch order is processing."
+        }
+    ]
 
-    if client is None:
-        exit()
+    result = format_conversation_history(sample_history)
 
-    print("\nWelcome to SupportPilot AI!")
-    print("Type 'exit' to quit.")
+    print(result)
 
-    while True:
-        question = input("\nCustomer: ")
+# if __name__ == "__main__":
+#     policies = initialize_support_agent()
 
-        if question.lower() == "exit":
-            print("Thank you for contacting ShopEase!")
-            break
+#     client = initialize_gemini()
 
-        # Detect order ID
-        match = re.search(r"\bORD\d+\b", question.upper())
-        order_id = match.group() if match else None
+#     if client is None:
+#         exit()
 
-        # Check for an explicit human-support request
-        human_keywords = [
-            "human",
-            "agent",
-            "representative",
-            "support person"
-        ]
+#     print("\nWelcome to SupportPilot AI!")
+#     print("Type 'exit' to quit.")
 
-        if any(word in question.lower() for word in human_keywords):
-            answer = escalate_to_human(question, order_id)
+#     while True:
+#         question = input("\nCustomer: ")
 
-        elif order_id:
-            answer = generate_order_answer(client, order_id)
+#         if question.lower() == "exit":
+#             print("Thank you for contacting ShopEase!")
+#             break
 
-        else:
-            policy_text = answer_policy_question(question, policies)
+#         # Detect order ID
+#         match = re.search(r"\bORD\d+\b", question.upper())
+#         order_id = match.group() if match else None
 
-            if policy_text:
-                answer = generate_policy_answer(
-                    client,
-                    question,
-                    policy_text
-                )
-            else:
-                answer = (
-                    "Sorry, I couldn't find a relevant policy. "
-                    "You can ask to speak with a human support agent."
-                )
+#         # Check for an explicit human-support request
+#         human_keywords = [
+#             "human",
+#             "agent",
+#             "representative",
+#             "support person"
+#         ]
 
-        print("\nSupportPilot AI:", answer)
+#         if any(word in question.lower() for word in human_keywords):
+#             answer = escalate_to_human(question, order_id)
+
+#         elif order_id:
+#             answer = generate_order_answer(client, order_id)
+
+#         else:
+#             policy_text = answer_policy_question(question, policies)
+
+#             if policy_text:
+#                 answer = generate_policy_answer(
+#                     client,
+#                     question,
+#                     policy_text
+#                 )
+#             else:
+#                 answer = (
+#                     "Sorry, I couldn't find a relevant policy. "
+#                     "You can ask to speak with a human support agent."
+#                 )
+
+#         print("\nSupportPilot AI:", answer)
